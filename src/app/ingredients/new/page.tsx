@@ -3,24 +3,65 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
+import { createClient } from "@/lib/supabase/client";
+import { ensureAnonymousSession } from "@/lib/supabase/session";
+import { lookupExpiryReference } from "@/lib/expiry-lookup";
+import { addDays, getTodayDateString } from "@/lib/date";
+
+const DEFAULT_CATEGORY = "기타";
+const DEFAULT_SHELF_LIFE_DAYS = 7;
 
 export default function NewIngredientPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [expectedExpiryDate, setExpectedExpiryDate] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleNameBlur() {
-    if (!name) return;
-    // TODO: Day 2에서 expiry_reference 테이블 조회 결과로 자동 채우기
-    setCategory((prev) => prev || "기타");
-    setExpectedExpiryDate((prev) => prev || "2026-07-13");
+  async function handleNameBlur() {
+    if (!name || category || expectedExpiryDate) return;
+
+    const supabase = createClient();
+    const match = await lookupExpiryReference(supabase, name);
+    const today = getTodayDateString();
+
+    if (match) {
+      setCategory(match.category);
+      setExpectedExpiryDate(addDays(today, match.defaultShelfLifeDays));
+    } else {
+      setCategory(DEFAULT_CATEGORY);
+      setExpectedExpiryDate(addDays(today, DEFAULT_SHELF_LIFE_DAYS));
+    }
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    // TODO: Day 2에서 Supabase ingredients 테이블에 저장 (source: 'manual')
-    router.push("/");
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      const user = await ensureAnonymousSession(supabase);
+
+      const { error: insertError } = await supabase.from("ingredients").insert({
+        user_id: user.id,
+        name,
+        category: category || DEFAULT_CATEGORY,
+        purchase_date: getTodayDateString(),
+        expected_expiry_date:
+          expectedExpiryDate || addDays(getTodayDateString(), DEFAULT_SHELF_LIFE_DAYS),
+        status: "fresh",
+        source: "manual",
+      });
+
+      if (insertError) throw insertError;
+
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "등록에 실패했습니다.");
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -73,11 +114,14 @@ export default function NewIngredientPage() {
           />
         </div>
 
+        {error && <p className="text-sm text-red-500">{error}</p>}
+
         <button
           type="submit"
-          className="mt-2 rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700"
+          disabled={isSaving}
+          className="mt-2 rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:bg-zinc-300 disabled:hover:bg-zinc-300"
         >
-          냉장고에 등록하기
+          {isSaving ? "등록하는 중..." : "냉장고에 등록하기"}
         </button>
       </form>
     </div>

@@ -1,4 +1,17 @@
+import { getDaysUntil } from "@/lib/date";
+
 export type IngredientStatus = "fresh" | "expiring_soon" | "expired" | "consumed";
+
+// 예상 소비기한 기준으로 상태를 동적으로 계산 (DB에 저장된 status 값은 신뢰하지 않음)
+export function computeIngredientStatus(
+  expiryDate: string,
+  thresholdDays = 3,
+): IngredientStatus {
+  const diffDays = getDaysUntil(expiryDate);
+  if (diffDays < 0) return "expired";
+  if (diffDays <= thresholdDays) return "expiring_soon";
+  return "fresh";
+}
 
 export const STATUS_LABEL: Record<IngredientStatus, string> = {
   fresh: "신선",

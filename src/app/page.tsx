@@ -10,8 +10,7 @@ import {
   resolveManagementType,
   resolveReferenceCategory,
 } from "@/lib/ingredient-icon";
-import { STATUS_SORT_PRIORITY } from "@/lib/ingredient-status";
-import { DUMMY_INGREDIENTS } from "@/lib/dummy-ingredients";
+import { computeIngredientStatus, STATUS_SORT_PRIORITY } from "@/lib/ingredient-status";
 
 function sortByStatusThenExpiry(items: HomeCardIngredient[]): HomeCardIngredient[] {
   return [...items].sort((a, b) => {
@@ -27,15 +26,30 @@ function sortByPurchaseDate(items: HomeCardIngredient[]): HomeCardIngredient[] {
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const lookup = await fetchIngredientReferenceLookup(supabase);
 
-  const withMeta: (HomeCardIngredient & { managementType: "fresh" | "storage" })[] =
-    DUMMY_INGREDIENTS.map((ingredient) => ({
-      ...ingredient,
-      icon: resolveIngredientIcon(lookup, ingredient.name, ingredient.category),
-      managementType: resolveManagementType(lookup, ingredient.name),
-      tipCategory: resolveReferenceCategory(lookup, ingredient.name),
-    }));
+  const [lookup, ingredientsResult] = await Promise.all([
+    fetchIngredientReferenceLookup(supabase),
+    supabase
+      .from("ingredients")
+      .select("id, name, category, purchase_date, expected_expiry_date")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const rows = ingredientsResult.data ?? [];
+
+  const withMeta: (HomeCardIngredient & { managementType: "fresh" | "storage" })[] = rows.map(
+    (row) => ({
+      id: row.id,
+      name: row.name,
+      category: row.category ?? "기타",
+      purchase_date: row.purchase_date,
+      expected_expiry_date: row.expected_expiry_date,
+      status: computeIngredientStatus(row.expected_expiry_date),
+      icon: resolveIngredientIcon(lookup, row.name, row.category),
+      managementType: resolveManagementType(lookup, row.name),
+      tipCategory: resolveReferenceCategory(lookup, row.name),
+    }),
+  );
 
   const freshItems = sortByStatusThenExpiry(
     withMeta.filter((item) => item.managementType === "fresh"),

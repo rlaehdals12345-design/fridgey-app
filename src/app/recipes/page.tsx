@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
-import { DUMMY_INGREDIENTS } from "@/lib/dummy-ingredients";
+import { createClient } from "@/lib/supabase/client";
+import { computeIngredientStatus } from "@/lib/ingredient-status";
 
 type Recipe = {
   name: string;
@@ -28,9 +29,20 @@ export default function RecipesPage() {
     setError(null);
 
     try {
-      const inventory = DUMMY_INGREDIENTS.map((item) => ({
+      const supabase = createClient();
+      const { data, error: fetchError } = await supabase
+        .from("ingredients")
+        .select("name, expected_expiry_date");
+
+      if (fetchError) throw fetchError;
+
+      if (!data || data.length === 0) {
+        throw new Error("냉장고에 재료가 없어요. 먼저 재료를 추가해주세요.");
+      }
+
+      const inventory = data.map((item) => ({
         name: item.name,
-        status: item.status,
+        status: computeIngredientStatus(item.expected_expiry_date),
       }));
 
       const response = await fetch("/api/recipes/recommend", {

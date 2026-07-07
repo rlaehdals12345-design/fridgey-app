@@ -1,9 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import { EXTRACTED_INGREDIENTS_KEY } from "@/lib/receipt-session";
+import { createClient } from "@/lib/supabase/client";
+import { ensureAnonymousSession } from "@/lib/supabase/session";
+import { lookupExpiryReferenceMany } from "@/lib/expiry-lookup";
+import { addDays, getTodayDateString } from "@/lib/date";
+
+const DEFAULT_SHELF_LIFE_DAYS = 7;
 
 type ExtractedIngredient = {
   id: string;
@@ -42,6 +48,39 @@ function loadExtractedIngredients(): ExtractedIngredient[] {
 export default function ConfirmPage() {
   const router = useRouter();
   const [items, setItems] = useState(loadExtractedIngredients);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    // fridge-service-spec.md 7-2: 유통기한 매칭 — 규칙 테이블 우선 조회로 자동 채우기
+    async function fillExpiryDates() {
+      const names = items.filter((item) => !item.expected_expiry_date).map((item) => item.name);
+      if (names.length === 0) return;
+
+      const supabase = createClient();
+      const matches = await lookupExpiryReferenceMany(supabase, names);
+      if (cancelled || matches.size === 0) return;
+
+      const today = getTodayDateString();
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.expected_expiry_date) return item;
+          const match = matches.get(item.name);
+          return match
+            ? { ...item, expected_expiry_date: addDays(today, match.defaultShelfLifeDays) }
+            : item;
+        }),
+      );
+    }
+
+    fillExpiryDates();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function updateItem(id: string, patch: Partial<ExtractedIngredient>) {
     setItems((prev) =>
@@ -53,9 +92,35 @@ export default function ConfirmPage() {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
-  function handleSave() {
-    // TODO: Day 2에서 Supabase ingredients 테이블에 저장
-    router.push("/");
+  async function handleSave() {
+    if (items.length === 0) return;
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      const user = await ensureAnonymousSession(supabase);
+      const today = getTodayDateString();
+
+      const { error: insertError } = await supabase.from("ingredients").insert(
+        items.map((item) => ({
+          user_id: user.id,
+          name: item.name,
+          category: item.category || "기타",
+          purchase_date: today,
+          expected_expiry_date: item.expected_expiry_date || addDays(today, DEFAULT_SHELF_LIFE_DAYS),
+          status: "fresh",
+          source: "receipt",
+        })),
+      );
+
+      if (insertError) throw insertError;
+
+      router.push("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "저장에 실패했습니다.");
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -106,12 +171,14 @@ export default function ConfirmPage() {
       </ul>
 
       <div className="p-4">
+        {error && <p className="mb-2 text-sm text-red-500">{error}</p>}
         <button
           type="button"
           onClick={handleSave}
-          className="w-full rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700"
+          disabled={isSaving || items.length === 0}
+          className="w-full rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:bg-zinc-300 disabled:hover:bg-zinc-300"
         >
-          냉장고에 저장하기
+          {isSaving ? "저장하는 중..." : "냉장고에 저장하기"}
         </button>
       </div>
     </div>
