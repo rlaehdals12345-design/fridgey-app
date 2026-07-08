@@ -61,7 +61,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="🧊 나의 냉장고" />
+      <PageHeader title="마이 프릿지" />
       <HomeIngredientTabs freshItems={freshItems} storageItems={storageItems} />
       <AddIngredientFab />
     </div>

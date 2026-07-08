@@ -1,10 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
-  { href: "/", label: "나의 냉장고", icon: "🧊" },
+  { href: "/", label: "마이 프릿지", iconSrc: "/nav-fridge-icon.png" },
   { href: "/upload", label: "재료 추가", icon: "🛒" },
   { href: "/recipes", label: "레시피", icon: "🍳" },
 ];
@@ -27,7 +28,13 @@ export default function BottomNav() {
                   isActive ? "text-green-600 font-medium" : "text-zinc-500 hover:text-zinc-700"
                 }`}
               >
-                <span className="text-xl leading-none">{item.icon}</span>
+                <span className="flex h-6 items-center justify-center">
+                  {item.iconSrc ? (
+                    <Image src={item.iconSrc} alt="" width={20} height={24} />
+                  ) : (
+                    <span className="text-xl leading-none">{item.icon}</span>
+                  )}
+                </span>
                 {item.label}
               </Link>
             </li>

@@ -60,7 +60,7 @@ export default function UploadPage() {
   return (
     <div className="flex flex-col">
       <PageHeader
-        title="🛒 재료 추가"
+        title="재료 추가"
         description="영수증이나 구매내역 사진으로 재료를 추가해요"
       />
 

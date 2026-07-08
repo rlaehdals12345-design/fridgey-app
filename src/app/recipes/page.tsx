@@ -66,7 +66,7 @@ export default function RecipesPage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="🍳 레시피 추천" description="유통기한 임박 재료를 우선 활용해요" />
+      <PageHeader title="레시피 추천" description="유통기한 임박 재료를 우선 활용해요" />
 
       <div className="p-4">
         <button

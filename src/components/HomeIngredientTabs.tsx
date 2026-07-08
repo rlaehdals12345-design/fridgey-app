@@ -154,15 +154,17 @@ export default function HomeIngredientTabs({
         })}
       </div>
 
-      <div className="flex justify-end px-4 py-2">
-        <button
-          type="button"
-          onClick={toggleSelectionMode}
-          className="text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-800"
-        >
-          {selectionMode ? "취소" : "선택"}
-        </button>
-      </div>
+      {items.length > 0 && (
+        <div className="flex justify-end px-4 py-2">
+          <button
+            type="button"
+            onClick={toggleSelectionMode}
+            className="text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-800"
+          >
+            {selectionMode ? "취소" : "선택"}
+          </button>
+        </div>
+      )}
 
       <ul className="flex flex-col gap-2 px-4 pb-4">
         {items.map((ingredient) => {
