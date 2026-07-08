@@ -47,7 +47,7 @@ export default async function HomePage() {
       created_at: row.created_at,
       status: computeIngredientStatus(row.expected_expiry_date),
       icon: resolveIngredientIcon(lookup, row.name, row.category),
-      managementType: resolveManagementType(lookup, row.name),
+      managementType: resolveManagementType(lookup, row.name, row.category),
       tipCategory: resolveReferenceCategory(lookup, row.name),
     }),
   );
