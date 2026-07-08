@@ -24,6 +24,8 @@ export default function IngredientDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,15 +64,8 @@ export default function IngredientDetailPage() {
     setDetail((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
 
-  async function handleConsumed() {
-    await removeIngredient();
-  }
-
-  async function handleDiscarded() {
-    await removeIngredient();
-  }
-
   async function removeIngredient() {
+    setIsDeleting(true);
     setError(null);
     try {
       const supabase = createClient();
@@ -82,7 +77,9 @@ export default function IngredientDetailPage() {
       if (deleteError) throw deleteError;
       router.push("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "처리에 실패했습니다.");
+      setError(err instanceof Error ? err.message : "삭제에 실패했습니다.");
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
     }
   }
 
@@ -182,32 +179,52 @@ export default function IngredientDetailPage() {
 
         {error && <p className="text-sm text-red-500">{error}</p>}
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isSaving}
-          className="rounded-md bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:bg-zinc-300"
-        >
-          {isSaving ? "저장하는 중..." : "수정 내용 저장"}
-        </button>
-
-        <div className="mt-1 flex gap-2">
+        <div className="flex gap-2">
           <button
             type="button"
-            onClick={handleConsumed}
-            className="flex-1 rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700"
+            onClick={() => setShowDeleteConfirm(true)}
+            className="flex-1 rounded-md bg-zinc-200 px-4 py-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-300"
           >
-            소비완료
+            삭제
           </button>
           <button
             type="button"
-            onClick={handleDiscarded}
-            className="flex-1 rounded-md bg-zinc-200 px-4 py-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-300"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="flex-1 rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:bg-zinc-300"
           >
-            폐기
+            {isSaving ? "저장하는 중..." : "저장"}
           </button>
         </div>
       </div>
+
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
+          <div className="w-full max-w-xs rounded-lg bg-white p-5 shadow-lg">
+            <p className="text-center text-sm text-zinc-900">
+              &apos;{detail.name}&apos;을(를) 삭제하시겠습니까?
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                disabled={isDeleting}
+                className="flex-1 rounded-md bg-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-300 disabled:bg-zinc-100"
+              >
+                아니요
+              </button>
+              <button
+                type="button"
+                onClick={removeIngredient}
+                disabled={isDeleting}
+                className="flex-1 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:bg-zinc-400"
+              >
+                {isDeleting ? "삭제하는 중..." : "예"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -230,7 +247,9 @@ function EditableRow({
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 flex-1 rounded border border-transparent px-2 py-1 text-right text-zinc-900 transition-colors hover:border-zinc-200 focus:border-zinc-300 focus:outline-none"
+        className={`rounded border border-transparent px-2 py-1 text-right text-zinc-900 transition-colors hover:border-zinc-200 focus:border-zinc-300 focus:outline-none ${
+          type === "date" ? "w-auto shrink-0" : "min-w-0 flex-1"
+        }`}
       />
     </div>
   );

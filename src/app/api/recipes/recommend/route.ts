@@ -1,6 +1,10 @@
 import { createUserContent } from "@google/genai";
 import { NextResponse } from "next/server";
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import {
+  GeminiUnavailableError,
+  generateContentWithFallback,
+  getGeminiClient,
+} from "@/lib/gemini";
 import { STATUS_LABEL, type IngredientStatus } from "@/lib/ingredient-status";
 
 export const runtime = "nodejs";
@@ -74,8 +78,7 @@ export async function POST(request: Request) {
   try {
     const ai = getGeminiClient();
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateContentWithFallback(ai, {
       contents: createUserContent(buildRecipePrompt(inventory)),
       config: {
         responseMimeType: "application/json",
@@ -93,6 +96,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ recipes });
   } catch (error) {
     console.error("[/api/recipes/recommend]", error);
+
+    if (error instanceof GeminiUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+
     const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
     return NextResponse.json(
       { error: `레시피 추천에 실패했습니다: ${message}` },

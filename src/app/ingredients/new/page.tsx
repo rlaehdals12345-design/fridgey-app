@@ -14,26 +14,8 @@ const DEFAULT_SHELF_LIFE_DAYS = 7;
 export default function NewIngredientPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
-  const [expectedExpiryDate, setExpectedExpiryDate] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function handleNameBlur() {
-    if (!name || category || expectedExpiryDate) return;
-
-    const supabase = createClient();
-    const match = await lookupExpiryReference(supabase, name);
-    const today = getTodayDateString();
-
-    if (match) {
-      setCategory(match.category);
-      setExpectedExpiryDate(addDays(today, match.defaultShelfLifeDays));
-    } else {
-      setCategory(DEFAULT_CATEGORY);
-      setExpectedExpiryDate(addDays(today, DEFAULT_SHELF_LIFE_DAYS));
-    }
-  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -42,15 +24,18 @@ export default function NewIngredientPage() {
 
     try {
       const supabase = createClient();
-      const user = await ensureAnonymousSession(supabase);
+      const [user, match] = await Promise.all([
+        ensureAnonymousSession(supabase),
+        lookupExpiryReference(supabase, name),
+      ]);
+      const today = getTodayDateString();
 
       const { error: insertError } = await supabase.from("ingredients").insert({
         user_id: user.id,
         name,
-        category: category || DEFAULT_CATEGORY,
-        purchase_date: getTodayDateString(),
-        expected_expiry_date:
-          expectedExpiryDate || addDays(getTodayDateString(), DEFAULT_SHELF_LIFE_DAYS),
+        category: match?.category ?? DEFAULT_CATEGORY,
+        purchase_date: today,
+        expected_expiry_date: addDays(today, match?.defaultShelfLifeDays ?? DEFAULT_SHELF_LIFE_DAYS),
         status: "fresh",
         source: "manual",
       });
@@ -68,7 +53,7 @@ export default function NewIngredientPage() {
     <div className="flex flex-col">
       <PageHeader
         title="재료 직접 추가"
-        description="이름만 입력하면 나머지는 자동으로 채워져요"
+        description="재료명만 입력하면 바로 등록돼요"
         action={
           <button
             type="button"
@@ -87,29 +72,8 @@ export default function NewIngredientPage() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onBlur={handleNameBlur}
             placeholder="예: 양파"
             required
-            className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-sm text-zinc-600">카테고리</label>
-          <input
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="이름 입력 시 자동으로 채워져요"
-            className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-sm text-zinc-600">예상 소비기한</label>
-          <input
-            type="date"
-            value={expectedExpiryDate}
-            onChange={(e) => setExpectedExpiryDate(e.target.value)}
             className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
           />
         </div>

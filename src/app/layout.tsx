@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "냉장고 파먹기 도우미",
+  title: "프릿지 - 냉장고 관리 도우미",
   description: "영수증으로 재고를 등록하고 유통기한과 레시피를 관리하는 앱",
 };
 

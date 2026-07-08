@@ -1,6 +1,10 @@
 import { createUserContent } from "@google/genai";
 import { NextResponse } from "next/server";
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import {
+  GeminiUnavailableError,
+  generateContentWithFallback,
+  getGeminiClient,
+} from "@/lib/gemini";
 
 export const runtime = "nodejs";
 
@@ -28,8 +32,7 @@ export async function POST(request: Request) {
 
   try {
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+    const response = await generateContentWithFallback(ai, {
       contents: createUserContent(buildStorageTipPrompt(name, category)),
     });
 
@@ -43,6 +46,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ tip: response.text.trim() });
   } catch (error) {
     console.error("[/api/storage-tip]", error);
+
+    if (error instanceof GeminiUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
+
     const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
     return NextResponse.json(
       { error: `보관 Tip 조회에 실패했습니다: ${message}` },

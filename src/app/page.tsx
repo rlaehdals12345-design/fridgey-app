@@ -31,7 +31,7 @@ export default async function HomePage() {
     fetchIngredientReferenceLookup(supabase),
     supabase
       .from("ingredients")
-      .select("id, name, category, purchase_date, expected_expiry_date")
+      .select("id, name, category, purchase_date, expected_expiry_date, created_at")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -44,6 +44,7 @@ export default async function HomePage() {
       category: row.category ?? "기타",
       purchase_date: row.purchase_date,
       expected_expiry_date: row.expected_expiry_date,
+      created_at: row.created_at,
       status: computeIngredientStatus(row.expected_expiry_date),
       icon: resolveIngredientIcon(lookup, row.name, row.category),
       managementType: resolveManagementType(lookup, row.name),
@@ -60,7 +61,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="나의 식재료" />
+      <PageHeader title="🧊 나의 냉장고" />
       <HomeIngredientTabs freshItems={freshItems} storageItems={storageItems} />
       <AddIngredientFab />
     </div>

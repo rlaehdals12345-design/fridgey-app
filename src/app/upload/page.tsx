@@ -59,24 +59,42 @@ export default function UploadPage() {
 
   return (
     <div className="flex flex-col">
-      <PageHeader title="영수증 업로드" description="사진을 찍거나 이미지를 선택해주세요" />
+      <PageHeader
+        title="🛒 재료 추가"
+        description="영수증이나 구매내역 사진으로 재료를 추가해요"
+      />
 
       <div className="flex flex-col gap-4 p-4">
-        <label className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-zinc-300 bg-zinc-50 px-4 py-10 text-center text-sm text-zinc-500">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-zinc-300 bg-zinc-50 px-4 py-10 text-center text-sm text-zinc-500">
           <span className="text-3xl">📷</span>
           {file ? (
             <span className="text-zinc-700">{file.name}</span>
           ) : (
-            <span>탭하여 카메라로 촬영하거나 사진을 선택하세요</span>
+            <span>사진을 촬영하거나 앨범에서 선택하세요</span>
           )}
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handleFileChange}
-          />
-        </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="cursor-pointer rounded-md border border-zinc-300 px-4 py-2 text-center text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50">
+            📷 사진 촬영
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+          </label>
+          <label className="cursor-pointer rounded-md border border-zinc-300 px-4 py-2 text-center text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50">
+            🖼️ 앨범에서 선택
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+          </label>
+        </div>
 
         {error && <p className="text-sm text-red-500">{error}</p>}
 
@@ -86,7 +104,7 @@ export default function UploadPage() {
           onClick={handleUpload}
           className="rounded-md bg-green-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:bg-zinc-300 disabled:hover:bg-zinc-300"
         >
-          {isUploading ? "AI가 재료를 분석하고 있어요..." : "업로드 및 분석하기"}
+          {isUploading ? "AI가 재료를 분석하고 있어요..." : "재료 추가하기"}
         </button>
       </div>
     </div>

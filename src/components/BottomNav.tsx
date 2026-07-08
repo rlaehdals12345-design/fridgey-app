@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
-  { href: "/", label: "홈", icon: "🏠" },
-  { href: "/upload", label: "업로드", icon: "📷" },
+  { href: "/", label: "나의 냉장고", icon: "🧊" },
+  { href: "/upload", label: "재료 추가", icon: "🛒" },
   { href: "/recipes", label: "레시피", icon: "🍳" },
 ];
 

@@ -7,10 +7,13 @@ type FetchStatus = "idle" | "loading" | "success" | "error";
 export default function StorageTipAccordion({
   name,
   category,
+  align = "left",
 }: {
   name: string;
   category?: string;
+  align?: "left" | "right";
 }) {
+  const isRight = align === "right";
   const [isOpen, setIsOpen] = useState(false);
   const [status, setStatus] = useState<FetchStatus>("idle");
   const [tip, setTip] = useState<string | null>(null);
@@ -49,18 +52,20 @@ export default function StorageTipAccordion({
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="flex items-center gap-1 py-2 text-sm text-amber-600 transition-colors hover:text-amber-700"
-      >
-        🌟 보관 Tip 보기
-        <span
-          className={`text-xs transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+      <div className={isRight ? "flex justify-end" : ""}>
+        <button
+          type="button"
+          onClick={handleToggle}
+          className="flex items-center gap-1 py-2 text-sm text-amber-600 transition-colors hover:text-amber-700"
         >
-          ▾
-        </span>
-      </button>
+          🌟 보관 Tip 보기
+          <span
+            className={`text-xs transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+          >
+            ▾
+          </span>
+        </button>
+      </div>
 
       <div
         className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
@@ -79,8 +84,10 @@ export default function StorageTipAccordion({
             {status === "success" && (
               <>
                 <p>{tip}</p>
-                <p className="mt-1.5 text-[11px] text-gray-400">
-                  AI가 알려주는 팁이라 가끔 다를 수 있어요 🙂
+                <p
+                  className={`mt-1.5 text-[11px] text-gray-400 ${isRight ? "text-right" : ""}`}
+                >
+                  {isRight && "ⓘ "}AI가 알려주는 팁이라 가끔 다를 수 있어요 🙂
                 </p>
               </>
             )}

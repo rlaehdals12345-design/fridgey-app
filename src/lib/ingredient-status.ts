@@ -28,7 +28,7 @@ export const STATUS_BADGE_CLASS: Record<IngredientStatus, string> = {
 };
 
 export const STATUS_CARD_BORDER_CLASS: Record<IngredientStatus, string> = {
-  fresh: "border-l-4 border-green-400",
+  fresh: "border-l-4 border-green-700/60",
   expiring_soon: "border-l-4 border-orange-400",
   expired: "border-l-4 border-red-400",
   consumed: "border-l-4 border-zinc-300",
