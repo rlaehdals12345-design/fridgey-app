@@ -28,7 +28,11 @@ export default function BottomNav() {
                   isActive ? "text-green-600 font-medium" : "text-zinc-500 hover:text-zinc-700"
                 }`}
               >
-                <span className="flex h-6 items-center justify-center">
+                <span
+                  className={`flex h-6 items-center justify-center transition-[filter] ${
+                    isActive ? "" : "grayscale"
+                  }`}
+                >
                   {item.iconSrc ? (
                     <Image src={item.iconSrc} alt="" width={20} height={24} />
                   ) : (
