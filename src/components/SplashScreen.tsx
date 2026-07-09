@@ -12,7 +12,7 @@ const LOGO_DISPLAY_SIZE = 168;
 const TOP_HEIGHT = (LOGO_DISPLAY_SIZE * SPLIT_Y) / LOGO_NATURAL_SIZE;
 const BOTTOM_HEIGHT = LOGO_DISPLAY_SIZE - TOP_HEIGHT;
 
-const SPLASH_DURATION_MS = 3000;
+export const SPLASH_DURATION_MS = 3000;
 
 export default function SplashScreen() {
   const [visible, setVisible] = useState(true);

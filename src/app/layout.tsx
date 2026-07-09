@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import BottomNav from "@/components/BottomNav";
 import AuthBootstrap from "@/components/AuthBootstrap";
 import SplashScreen from "@/components/SplashScreen";
+import OnboardingScreen from "@/components/OnboardingScreen";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,6 +34,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900">
         <SplashScreen />
+        <OnboardingScreen />
         <AuthBootstrap />
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col bg-white">
           <main className="flex-1 pb-4">{children}</main>
