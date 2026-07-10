@@ -6,11 +6,12 @@ import HomeIngredientTabs, {
 import { createClient } from "@/lib/supabase/server";
 import {
   fetchIngredientReferenceLookup,
+  resolveEffectiveManagementType,
   resolveIngredientIcon,
-  resolveManagementType,
   resolveReferenceCategory,
 } from "@/lib/ingredient-icon";
 import { computeIngredientStatus, STATUS_SORT_PRIORITY } from "@/lib/ingredient-status";
+import { getDateDiffDays } from "@/lib/date";
 
 function sortByStatusThenExpiry(items: HomeCardIngredient[]): HomeCardIngredient[] {
   return [...items].sort((a, b) => {
@@ -31,7 +32,9 @@ export default async function HomePage() {
     fetchIngredientReferenceLookup(supabase),
     supabase
       .from("ingredients")
-      .select("id, name, category, purchase_date, expected_expiry_date, created_at")
+      .select(
+        "id, name, category, purchase_date, expected_expiry_date, created_at, management_type_override",
+      )
       .order("created_at", { ascending: false }),
   ]);
 
@@ -47,7 +50,14 @@ export default async function HomePage() {
       created_at: row.created_at,
       status: computeIngredientStatus(row.expected_expiry_date),
       icon: resolveIngredientIcon(lookup, row.name, row.category),
-      managementType: resolveManagementType(lookup, row.name, row.category),
+      // 사용자가 수동으로 신선재료/창고재료를 지정했으면 그 값을 최우선으로 따른다.
+      managementType: resolveEffectiveManagementType(
+        lookup,
+        row.name,
+        row.category,
+        row.management_type_override as "fresh" | "storage" | null,
+        getDateDiffDays(row.purchase_date, row.expected_expiry_date),
+      ),
       tipCategory: resolveReferenceCategory(lookup, row.name),
     }),
   );

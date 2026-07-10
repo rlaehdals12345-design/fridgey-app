@@ -63,6 +63,7 @@ export default function HomeIngredientTabs({
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [isMovingToStorage, setIsMovingToStorage] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const items = activeTab === "fresh" ? freshItems : storageItems;
 
@@ -128,6 +129,30 @@ export default function HomeIngredientTabs({
       setBulkError(error instanceof Error ? error.message : "삭제에 실패했습니다.");
     } finally {
       setIsBulkDeleting(false);
+    }
+  }
+
+  async function handleMoveToStorage() {
+    setIsMovingToStorage(true);
+    setBulkError(null);
+
+    try {
+      const supabase = createClient();
+      await ensureAnonymousSession(supabase);
+      const { error } = await supabase
+        .from("ingredients")
+        .update({ management_type_override: "storage" })
+        .in("id", Array.from(checkedIds));
+
+      if (error) throw error;
+
+      setSelectionMode(false);
+      setCheckedIds(new Set());
+      router.refresh();
+    } catch (error) {
+      setBulkError(error instanceof Error ? error.message : "창고로 이동에 실패했습니다.");
+    } finally {
+      setIsMovingToStorage(false);
     }
   }
 
@@ -266,13 +291,25 @@ export default function HomeIngredientTabs({
       {selectionMode && checkedIds.size > 0 && (
         <div className="px-4 pb-4">
           {bulkError && <p className="mb-2 text-sm text-red-500">{bulkError}</p>}
-          <button
-            type="button"
-            onClick={() => setShowBulkDeleteConfirm(true)}
-            className="w-full rounded-md bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
-          >
-            삭제
-          </button>
+          <div className="flex gap-2">
+            {activeTab === "fresh" && (
+              <button
+                type="button"
+                onClick={handleMoveToStorage}
+                disabled={isMovingToStorage}
+                className="flex-1 rounded-md bg-zinc-500 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-600 disabled:bg-zinc-300"
+              >
+                {isMovingToStorage ? "이동하는 중..." : "창고로 이동"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowBulkDeleteConfirm(true)}
+              className="flex-1 rounded-md bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
+            >
+              삭제
+            </button>
+          </div>
         </div>
       )}
 

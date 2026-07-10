@@ -25,3 +25,14 @@ export function addDays(dateStr: string, days: number): string {
   date.setDate(date.getDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+// 구매일→유통기한 간 실제 보관일수 (신선/창고 재료 분류의 폴백 신호로 사용)
+export function getDateDiffDays(fromDateStr: string, toDateStr: string): number {
+  const from = new Date(fromDateStr);
+  from.setHours(0, 0, 0, 0);
+
+  const to = new Date(toDateStr);
+  to.setHours(0, 0, 0, 0);
+
+  return Math.round((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
+}

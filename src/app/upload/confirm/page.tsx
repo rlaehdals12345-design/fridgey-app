@@ -6,7 +6,7 @@ import PageHeader from "@/components/PageHeader";
 import { EXTRACTED_INGREDIENTS_KEY } from "@/lib/receipt-session";
 import { createClient } from "@/lib/supabase/client";
 import { ensureAnonymousSession } from "@/lib/supabase/session";
-import { lookupExpiryReferenceMany } from "@/lib/expiry-lookup";
+import { lookupCategoryAverageShelfLife, lookupExpiryReferenceMany } from "@/lib/expiry-lookup";
 import { addDays, getTodayDateString } from "@/lib/date";
 
 const DEFAULT_SHELF_LIFE_DAYS = 7;
@@ -57,25 +57,79 @@ export default function ConfirmPage() {
   useEffect(() => {
     let cancelled = false;
 
-    // fridge-service-spec.md 7-2: 유통기한 매칭 — 규칙 테이블 우선 조회로 자동 채우기
+    // fridge-service-spec.md 7-2: 유통기한 매칭 — 3단계 폴백으로 자동 채우기
+    // 1) 재료명 정확 매칭 → 2) 같은 카테고리 평균 보관일수 → 3) AI 추정
     async function fillExpiryDates() {
-      const names = items.filter((item) => !item.expected_expiry_date).map((item) => item.name);
-      if (names.length === 0) return;
-
       const supabase = createClient();
-      const matches = await lookupExpiryReferenceMany(supabase, names);
-      if (cancelled || matches.size === 0) return;
-
       const today = getTodayDateString();
-      setItems((prev) =>
-        prev.map((item) => {
-          if (item.expected_expiry_date) return item;
-          const match = matches.get(item.name);
-          return match
-            ? { ...item, expected_expiry_date: addDays(today, match.defaultShelfLifeDays) }
-            : item;
-        }),
+      const original = items;
+
+      function applyDays(daysByName: Map<string, number>) {
+        if (daysByName.size === 0) return;
+        setItems((prev) =>
+          prev.map((item) => {
+            if (item.expected_expiry_date) return item;
+            const days = daysByName.get(item.name);
+            return days !== undefined
+              ? { ...item, expected_expiry_date: addDays(today, days) }
+              : item;
+          }),
+        );
+      }
+
+      const nameMatches = await lookupExpiryReferenceMany(
+        supabase,
+        original.map((item) => item.name),
       );
+      if (cancelled) return;
+
+      const resolvedByName = new Map<string, number>();
+      for (const [name, match] of nameMatches) resolvedByName.set(name, match.defaultShelfLifeDays);
+      applyDays(resolvedByName);
+
+      const unmatchedAfterName = original.filter((item) => !resolvedByName.has(item.name));
+      if (unmatchedAfterName.length === 0) return;
+
+      const categories = Array.from(
+        new Set(unmatchedAfterName.map((item) => item.category).filter(Boolean)),
+      );
+      const categoryAverages = await lookupCategoryAverageShelfLife(supabase, categories);
+      if (cancelled) return;
+
+      const resolvedByCategory = new Map<string, number>();
+      for (const item of unmatchedAfterName) {
+        const days = categoryAverages.get(item.category);
+        if (days !== undefined) resolvedByCategory.set(item.name, days);
+      }
+      applyDays(resolvedByCategory);
+
+      const unmatchedAfterCategory = unmatchedAfterName.filter(
+        (item) => !resolvedByCategory.has(item.name),
+      );
+      if (unmatchedAfterCategory.length === 0) return;
+
+      try {
+        const response = await fetch("/api/shelf-life/estimate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: unmatchedAfterCategory.map((item) => ({
+              name: item.name,
+              category: item.category,
+            })),
+          }),
+        });
+        if (!response.ok || cancelled) return;
+
+        const { estimates } = (await response.json()) as {
+          estimates?: { name: string; days: number }[];
+        };
+        if (cancelled || !estimates?.length) return;
+
+        applyDays(new Map(estimates.map((estimate) => [estimate.name, estimate.days])));
+      } catch {
+        // AI 추정까지 실패하면 저장 시점의 기본값(7일)으로 자연스럽게 폴백된다.
+      }
     }
 
     fillExpiryDates();

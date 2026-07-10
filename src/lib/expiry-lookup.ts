@@ -42,3 +42,33 @@ export async function lookupExpiryReferenceMany(
     ]),
   );
 }
+
+// 재료명 매칭에 실패했을 때의 2차 폴백: 같은 카테고리의 평균 보관일수.
+// (카테고리도 매칭되지 않으면 호출부에서 AI 추정으로 넘어간다)
+export async function lookupCategoryAverageShelfLife(
+  supabase: SupabaseClient,
+  categories: string[],
+): Promise<Map<string, number>> {
+  if (categories.length === 0) return new Map();
+
+  const { data } = await supabase
+    .from("expiry_reference")
+    .select("category, default_shelf_life_days")
+    .in("category", categories);
+
+  const totals = new Map<string, { sum: number; count: number }>();
+  for (const row of data ?? []) {
+    const category = row.category as string;
+    const entry = totals.get(category) ?? { sum: 0, count: 0 };
+    entry.sum += row.default_shelf_life_days as number;
+    entry.count += 1;
+    totals.set(category, entry);
+  }
+
+  return new Map(
+    Array.from(totals.entries()).map(([category, { sum, count }]) => [
+      category,
+      Math.round(sum / count),
+    ]),
+  );
+}

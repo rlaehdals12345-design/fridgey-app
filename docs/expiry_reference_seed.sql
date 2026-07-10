@@ -1,14 +1,12 @@
 -- ============================================================
--- expiry_reference 테이블 v2: 식재료별 보관 가능 일수 + 아이콘 + 관리 유형
--- v1(expiry_reference_seed.sql)에 management_type 컬럼과 신규 재료 2종을 추가한 버전
--- 기존 v1 파일은 그대로 두고, 이 파일을 별도로 실행해서 사용
+-- expiry_reference 테이블 v3: 재료 인식 정확도 향상을 위한 대규모 확장판
+-- v2 대비 채소/과일/육류/수산물/유제품/가공식품/조미료/곡류/음료/견과까지
+-- 총 170개 재료로 확장 (v1, v2는 그대로 두고 이 파일을 새로 실행)
 --
--- management_type 분류 기준
---   - 'fresh'   : 신선재료 (보관일수 60일 이하 → 앱에서 유통기한 추적/하이라이트 대상)
---   - 'storage' : 저장식품 (보관일수 60일 초과 → 구매일만 표시, 임박 하이라이트 없음)
+-- management_type 기준: 보관일수 60일 이하 -> 'fresh', 초과 -> 'storage'
+-- (다진마늘(시판)은 예외적으로 60일 기준 fresh로 유지)
 -- ============================================================
 
--- 1. 테이블 생성 (management_type 컬럼 포함)
 create table if not exists expiry_reference (
   id uuid primary key default gen_random_uuid(),
   ingredient_name text not null unique,
@@ -19,10 +17,6 @@ create table if not exists expiry_reference (
   created_at timestamp with time zone default now()
 );
 
--- 만약 기존에 v1으로 테이블을 이미 만들었다면, 컬럼만 추가하는 경우 아래 주석 해제해서 사용
--- alter table expiry_reference add column if not exists management_type text not null default 'fresh' check (management_type in ('fresh', 'storage'));
-
--- 2. 카테고리별 기본(fallback) 아이콘 테이블
 create table if not exists category_icons (
   category text primary key,
   icon_emoji text not null
@@ -36,14 +30,14 @@ insert into category_icons (category, icon_emoji) values
 ('유제품', '🧀'),
 ('가공식품', '🍱'),
 ('조미료', '🧂'),
-('과일', '🍎')
+('과일', '🍎'),
+('곡류', '🌾'),
+('음료', '🥤'),
+('견과', '🥜')
 on conflict (category) do update
   set icon_emoji = excluded.icon_emoji;
 
--- 3. 초기 데이터 삽입 (재료명, 보관일수, 카테고리, 아이콘, 관리유형)
--- management_type은 "보관일수 <= 60 → fresh, 그 외 → storage" 규칙을 그대로 명시적으로 적용
 insert into expiry_reference (ingredient_name, default_shelf_life_days, category, icon_emoji, management_type) values
--- 채소류 (전부 신선재료)
 ('양파', 30, '채소', '🧅', 'fresh'),
 ('대파', 14, '채소', '🥬', 'fresh'),
 ('마늘', 60, '채소', '🧄', 'fresh'),
@@ -63,9 +57,57 @@ insert into expiry_reference (ingredient_name, default_shelf_life_days, category
 ('깻잎', 7, '채소', '🌿', 'fresh'),
 ('파프리카', 10, '채소', '🫑', 'fresh'),
 ('생강', 21, '채소', '🫚', 'fresh'),
-('양배추', 20, '채소', '🥬', 'fresh'),  -- 신규 추가
-
--- 육류/난류 (전부 신선재료)
+('양배추', 20, '채소', '🥬', 'fresh'),
+('피망', 10, '채소', '🫑', 'fresh'),
+('가지', 7, '채소', '🍆', 'fresh'),
+('미나리', 5, '채소', '🌿', 'fresh'),
+('부추', 7, '채소', '🌿', 'fresh'),
+('쪽파', 7, '채소', '🥬', 'fresh'),
+('마', 30, '채소', '🍠', 'fresh'),
+('고구마', 30, '채소', '🍠', 'fresh'),
+('단호박', 30, '채소', '🎃', 'fresh'),
+('늙은호박', 60, '채소', '🎃', 'fresh'),
+('콜리플라워', 7, '채소', '🥦', 'fresh'),
+('셀러리', 10, '채소', '🥬', 'fresh'),
+('파슬리', 7, '채소', '🌿', 'fresh'),
+('새송이버섯', 10, '채소', '🍄', 'fresh'),
+('표고버섯', 10, '채소', '🍄', 'fresh'),
+('팽이버섯', 7, '채소', '🍄', 'fresh'),
+('느타리버섯', 5, '채소', '🍄', 'fresh'),
+('숙주나물', 3, '채소', '🌱', 'fresh'),
+('열무', 5, '채소', '🥬', 'fresh'),
+('얼갈이배추', 5, '채소', '🥬', 'fresh'),
+('케일', 5, '채소', '🥬', 'fresh'),
+('로메인상추', 5, '채소', '🥬', 'fresh'),
+('방울토마토', 10, '채소', '🍅', 'fresh'),
+('실파', 7, '채소', '🥬', 'fresh'),
+('참나물', 5, '채소', '🌿', 'fresh'),
+('우엉', 21, '채소', '🥕', 'fresh'),
+('연근', 14, '채소', '🥕', 'fresh'),
+('옥수수', 5, '채소', '🌽', 'fresh'),
+('아스파라거스', 7, '채소', '🥦', 'fresh'),
+('사과', 21, '과일', '🍎', 'fresh'),
+('바나나', 5, '과일', '🍌', 'fresh'),
+('딸기', 3, '과일', '🍓', 'fresh'),
+('배', 21, '과일', '🍐', 'fresh'),
+('감', 14, '과일', '🟠', 'fresh'),
+('포도', 7, '과일', '🍇', 'fresh'),
+('수박', 10, '과일', '🍉', 'fresh'),
+('참외', 7, '과일', '🍈', 'fresh'),
+('자몽', 21, '과일', '🍊', 'fresh'),
+('귤', 21, '과일', '🍊', 'fresh'),
+('오렌지', 21, '과일', '🍊', 'fresh'),
+('레몬', 30, '과일', '🍋', 'fresh'),
+('라임', 21, '과일', '🍋', 'fresh'),
+('복숭아', 5, '과일', '🍑', 'fresh'),
+('자두', 7, '과일', '🍑', 'fresh'),
+('체리', 5, '과일', '🍒', 'fresh'),
+('키위', 14, '과일', '🥝', 'fresh'),
+('파인애플', 10, '과일', '🍍', 'fresh'),
+('망고', 7, '과일', '🥭', 'fresh'),
+('블루베리', 7, '과일', '🫐', 'fresh'),
+('아보카도', 7, '과일', '🥑', 'fresh'),
+('무화과', 3, '과일', '🟠', 'fresh'),
 ('계란', 21, '난류', '🥚', 'fresh'),
 ('닭가슴살', 3, '육류', '🍗', 'fresh'),
 ('닭다리살', 3, '육류', '🍗', 'fresh'),
@@ -75,22 +117,41 @@ insert into expiry_reference (ingredient_name, default_shelf_life_days, category
 ('베이컨', 14, '육류', '🥓', 'fresh'),
 ('소시지', 14, '육류', '🌭', 'fresh'),
 ('햄', 14, '육류', '🍖', 'fresh'),
-
--- 수산물 (건조 멸치만 저장식품)
+('닭날개', 3, '육류', '🍗', 'fresh'),
+('닭안심', 3, '육류', '🍗', 'fresh'),
+('훈제오리', 10, '육류', '🍖', 'fresh'),
+('소고기다짐육', 2, '육류', '🥩', 'fresh'),
+('돼지갈비', 3, '육류', '🥩', 'fresh'),
+('소갈비', 4, '육류', '🥩', 'fresh'),
+('메추리알', 21, '난류', '🥚', 'fresh'),
 ('고등어', 2, '수산물', '🐟', 'fresh'),
 ('오징어', 2, '수산물', '🦑', 'fresh'),
 ('새우', 2, '수산물', '🍤', 'fresh'),
 ('멸치(건조)', 90, '수산물', '🐟', 'storage'),
-('백명란', 14, '수산물', '🐟', 'fresh'),  -- 신규 추가
-
--- 유제품 (전부 신선재료, 버터는 60일 경계값)
+('백명란', 14, '수산물', '🐟', 'fresh'),
+('갈치', 2, '수산물', '🐟', 'fresh'),
+('조기', 2, '수산물', '🐟', 'fresh'),
+('삼치', 2, '수산물', '🐟', 'fresh'),
+('연어', 2, '수산물', '🐟', 'fresh'),
+('참치(생)', 1, '수산물', '🐟', 'fresh'),
+('광어', 1, '수산물', '🐟', 'fresh'),
+('문어', 2, '수산물', '🐙', 'fresh'),
+('낙지', 2, '수산물', '🐙', 'fresh'),
+('전복', 2, '수산물', '🐚', 'fresh'),
+('홍합', 2, '수산물', '🦪', 'fresh'),
+('굴', 2, '수산물', '🦪', 'fresh'),
+('게', 2, '수산물', '🦀', 'fresh'),
+('다시마(건조)', 90, '수산물', '🟢', 'storage'),
+('미역(건조)', 90, '수산물', '🟢', 'storage'),
 ('우유', 7, '유제품', '🥛', 'fresh'),
 ('치즈(슬라이스)', 30, '유제품', '🧀', 'fresh'),
 ('버터', 60, '유제품', '🧈', 'fresh'),
 ('요거트', 14, '유제품', '🥣', 'fresh'),
 ('생크림', 7, '유제품', '🥛', 'fresh'),
-
--- 가공식품 (냉동/상온 저장형은 저장식품으로 분류)
+('두유', 14, '유제품', '🥛', 'fresh'),
+('모짜렐라치즈', 21, '유제품', '🧀', 'fresh'),
+('크림치즈', 21, '유제품', '🧀', 'fresh'),
+('연유', 180, '유제품', '🧴', 'storage'),
 ('두부', 5, '가공식품', '🧊', 'fresh'),
 ('김치', 60, '가공식품', '🥬', 'fresh'),
 ('어묵', 7, '가공식품', '🍢', 'fresh'),
@@ -98,8 +159,21 @@ insert into expiry_reference (ingredient_name, default_shelf_life_days, category
 ('즉석밥', 180, '가공식품', '🍚', 'storage'),
 ('라면', 180, '가공식품', '🍜', 'storage'),
 ('식빵', 5, '가공식품', '🍞', 'fresh'),
-
--- 조미료 (전부 저장식품)
+('순두부', 5, '가공식품', '🧊', 'fresh'),
+('스팸', 365, '가공식품', '🥫', 'storage'),
+('참치캔', 365, '가공식품', '🥫', 'storage'),
+('냉동피자', 90, '가공식품', '🍕', 'storage'),
+('냉동돈까스', 90, '가공식품', '🍖', 'storage'),
+('핫도그(냉동)', 90, '가공식품', '🌭', 'storage'),
+('베이글', 7, '가공식품', '🥯', 'fresh'),
+('우동면(냉장)', 7, '가공식품', '🍜', 'fresh'),
+('떡국떡', 30, '가공식품', '🍚', 'fresh'),
+('가래떡', 14, '가공식품', '🍚', 'fresh'),
+('만두피', 7, '가공식품', '🥟', 'fresh'),
+('부침가루', 180, '가공식품', '🧂', 'storage'),
+('튀김가루', 180, '가공식품', '🧂', 'storage'),
+('카레(고형)', 180, '가공식품', '🍛', 'storage'),
+('짜장가루', 180, '가공식품', '🍛', 'storage'),
 ('된장', 180, '조미료', '🫙', 'storage'),
 ('고추장', 180, '조미료', '🫙', 'storage'),
 ('간장', 365, '조미료', '🫙', 'storage'),
@@ -107,18 +181,35 @@ insert into expiry_reference (ingredient_name, default_shelf_life_days, category
 ('참기름', 180, '조미료', '🧴', 'storage'),
 ('설탕', 365, '조미료', '🧂', 'storage'),
 ('소금', 730, '조미료', '🧂', 'storage'),
-
--- 과일 (전부 신선재료)
-('사과', 21, '과일', '🍎', 'fresh'),
-('바나나', 5, '과일', '🍌', 'fresh'),
-('딸기', 3, '과일', '🍓', 'fresh')
-
+('맛술', 365, '조미료', '🧴', 'storage'),
+('식초', 365, '조미료', '🧴', 'storage'),
+('케찹', 180, '조미료', '🍅', 'storage'),
+('마요네즈', 90, '조미료', '🥫', 'storage'),
+('굴소스', 180, '조미료', '🫙', 'storage'),
+('후추', 730, '조미료', '🧂', 'storage'),
+('다진마늘(시판)', 60, '조미료', '🧄', 'fresh'),
+('맛소금', 730, '조미료', '🧂', 'storage'),
+('미림', 365, '조미료', '🧴', 'storage'),
+('올리고당', 365, '조미료', '🍯', 'storage'),
+('물엿', 365, '조미료', '🍯', 'storage'),
+('꿀', 730, '조미료', '🍯', 'storage'),
+('쌀', 365, '곡류', '🍚', 'storage'),
+('현미', 365, '곡류', '🌾', 'storage'),
+('찹쌀', 365, '곡류', '🍚', 'storage'),
+('밀가루', 180, '곡류', '🌾', 'storage'),
+('국수(소면)', 365, '곡류', '🍜', 'storage'),
+('파스타면', 365, '곡류', '🍝', 'storage'),
+('모닝빵', 5, '곡류', '🍞', 'fresh'),
+('카스텔라', 10, '곡류', '🍰', 'fresh'),
+('주스(냉장)', 14, '음료', '🧃', 'fresh'),
+('탄산음료', 180, '음료', '🥤', 'storage'),
+('생수', 365, '음료', '💧', 'storage'),
+('아몬드', 180, '견과', '🥜', 'storage'),
+('호두', 180, '견과', '🥜', 'storage'),
+('땅콩', 180, '견과', '🥜', 'storage'),
+('건포도', 180, '견과', '🍇', 'storage')
 on conflict (ingredient_name) do update
   set default_shelf_life_days = excluded.default_shelf_life_days,
       category = excluded.category,
       icon_emoji = excluded.icon_emoji,
       management_type = excluded.management_type;
-
--- 4. 쌀처럼 expiry_reference에 아예 없는 재료를 위한 카테고리 기본 관리유형
--- (참고용: category_icons처럼 카테고리별 기본 management_type이 필요하면 아래처럼 확장 가능)
--- alter table category_icons add column if not exists default_management_type text default 'storage';

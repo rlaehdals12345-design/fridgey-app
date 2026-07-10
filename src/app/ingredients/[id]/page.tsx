@@ -8,12 +8,22 @@ import StorageTipAccordion from "@/components/StorageTipAccordion";
 import { createClient } from "@/lib/supabase/client";
 import { ensureAnonymousSession } from "@/lib/supabase/session";
 import { computeIngredientStatus, STATUS_BADGE_CLASS, STATUS_LABEL } from "@/lib/ingredient-status";
+import { getDateDiffDays } from "@/lib/date";
+import {
+  fetchIngredientReferenceLookup,
+  resolveEffectiveManagementType,
+  type IngredientReferenceLookup,
+  type ManagementType,
+} from "@/lib/ingredient-icon";
+
+type ManagementTypeOverride = ManagementType | null;
 
 type IngredientDetail = {
   name: string;
   category: string;
   purchase_date: string;
   expected_expiry_date: string;
+  management_type_override: ManagementTypeOverride;
 };
 
 export default function IngredientDetailPage() {
@@ -21,10 +31,12 @@ export default function IngredientDetailPage() {
   const router = useRouter();
 
   const [detail, setDetail] = useState<IngredientDetail | null>(null);
+  const [lookup, setLookup] = useState<IngredientReferenceLookup | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [flipChecked, setFlipChecked] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,11 +45,14 @@ export default function IngredientDetailPage() {
 
     async function load() {
       const supabase = createClient();
-      const { data } = await supabase
-        .from("ingredients")
-        .select("name, category, purchase_date, expected_expiry_date")
-        .eq("id", params.id)
-        .maybeSingle();
+      const [{ data }, referenceLookup] = await Promise.all([
+        supabase
+          .from("ingredients")
+          .select("name, category, purchase_date, expected_expiry_date, management_type_override")
+          .eq("id", params.id)
+          .maybeSingle(),
+        fetchIngredientReferenceLookup(supabase),
+      ]);
 
       if (cancelled) return;
 
@@ -49,7 +64,9 @@ export default function IngredientDetailPage() {
           category: data.category ?? "",
           purchase_date: data.purchase_date,
           expected_expiry_date: data.expected_expiry_date,
+          management_type_override: (data.management_type_override as ManagementTypeOverride) ?? null,
         });
+        setLookup(referenceLookup);
       }
       setIsLoading(false);
     }
@@ -91,14 +108,28 @@ export default function IngredientDetailPage() {
     try {
       const supabase = createClient();
       await ensureAnonymousSession(supabase);
+
+      const updatePayload: {
+        name: string;
+        category: string;
+        purchase_date: string;
+        expected_expiry_date: string;
+        management_type_override?: ManagementType;
+      } = {
+        name: detail.name,
+        category: detail.category,
+        purchase_date: detail.purchase_date,
+        expected_expiry_date: detail.expected_expiry_date,
+      };
+
+      // 토글이 켜져 있으면 저장 시점에만 반대 방향으로 이동을 함께 반영한다.
+      if (flipChecked) {
+        updatePayload.management_type_override = effectiveType === "fresh" ? "storage" : "fresh";
+      }
+
       const { error: updateError } = await supabase
         .from("ingredients")
-        .update({
-          name: detail.name,
-          category: detail.category,
-          purchase_date: detail.purchase_date,
-          expected_expiry_date: detail.expected_expiry_date,
-        })
+        .update(updatePayload)
         .eq("id", params.id);
 
       if (updateError) throw updateError;
@@ -140,6 +171,16 @@ export default function IngredientDetailPage() {
   }
 
   const status = computeIngredientStatus(detail.expected_expiry_date);
+  // 로딩 가드(isLoading) 통과 후에는 lookup이 항상 채워져 있다.
+  const effectiveType: ManagementType = lookup
+    ? resolveEffectiveManagementType(
+        lookup,
+        detail.name,
+        detail.category,
+        detail.management_type_override,
+        getDateDiffDays(detail.purchase_date, detail.expected_expiry_date),
+      )
+    : "fresh";
 
   return (
     <div className="flex flex-col">
@@ -151,6 +192,23 @@ export default function IngredientDetailPage() {
         </span>
 
         <StorageTipAccordion name={detail.name} category={detail.category} />
+
+        <div className="flex items-center justify-between rounded-md border border-zinc-200 px-3 py-2.5">
+          <span className="text-sm text-zinc-700">
+            {effectiveType === "fresh" ? "창고재료로 이동" : "신선재료로 이동"}
+          </span>
+          <label className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center">
+            <input
+              type="checkbox"
+              checked={flipChecked}
+              onChange={(e) => setFlipChecked(e.target.checked)}
+              disabled={isSaving}
+              className="peer sr-only"
+            />
+            <div className="h-6 w-11 rounded-full bg-zinc-200 transition-colors peer-checked:bg-green-600 peer-disabled:opacity-50" />
+            <div className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+          </label>
+        </div>
 
         <div className="divide-y divide-zinc-100 rounded-md border border-zinc-200">
           <EditableRow
