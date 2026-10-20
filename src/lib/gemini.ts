@@ -31,8 +31,10 @@ export class GeminiUnavailableError extends Error {
 
 // 429(한도 초과) 외에도 503(모델 과부하), 500(일시적 서버 오류)처럼
 // 재시도하면 나아질 수 있는 상태 코드는 모두 다음 모델로 폴백 대상에 포함한다.
+// 404는 종료/미제공 모델(예: gemini-2.5-flash-lite)이라, 체인이 거기서 끊기지 않고
+// 다음 모델로 넘어가도록 포함한다.
 // (400처럼 요청 자체가 잘못된 경우는 다른 모델에서도 똑같이 실패하므로 제외)
-const RETRYABLE_STATUS_CODES = [429, 503, 500];
+const RETRYABLE_STATUS_CODES = [429, 503, 500, 404];
 
 function isRetryableError(error: unknown): boolean {
   return error instanceof ApiError && RETRYABLE_STATUS_CODES.includes(error.status);
